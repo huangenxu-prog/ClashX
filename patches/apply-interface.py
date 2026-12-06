@@ -41,27 +41,67 @@ edit(shell, "            openLogs: {", """            openConnections: {
                 navigate(to: .utilities(.connections))
             },
             openLogs: {""")
-edit(app / "AppArchitecture/AppNavigation.swift", "    case home\n", "    case home\n    case logs\n")
-edit(shell, "case .activity, .utilities: .utilities", "case .activity: .logs\n        case .utilities: .utilities")
-edit(shell, "case .home: .home\n", "case .home: .home\n        case .logs: .activity\n")
+edit(app / "AppArchitecture/AppNavigation.swift", "    case home\\n", "    case home\\n    case proxies\\n")
+edit(app / "AppArchitecture/AppNavigation.swift", "case .proxies: .proxiesSheet", "case .proxies: nil")
+edit(shell, "case .home, .proxies, .rules, .profiles: .home", "case .home, .rules, .profiles: .home\\n        case .proxies: .proxies")
+edit(shell, "case .activity, .utilities: .utilities", "case .activity, .utilities: .more")
+edit(shell, "case .home: .home\\n", "case .home: .home\\n        case .proxies: .proxies\\n")
+edit(shell, """        if destination == .proxies, shellLayout == .compactTabs {
+            pendingSessionPage = .proxies
+        }""", """        if destination == .proxies, shellLayout == .compactTabs {
+            pendingSessionPage = nil
+            compactSessionPage = nil
+        }""")
 p = shell.read_text()
-start = p.index("            .tabItem {", p.index("TabView(selection: appTabSelection)"))
-end = p.index("            .tag(AppTab.home)", start)
-edit(shell, p[start:end], '            .tabItem { Label("仪表盘", systemImage: "text.and.command.macwindow") }\n')
-edit(shell, "            .tag(AppTab.home)", """            .tag(AppTab.home)
+start = p.index("        TabView(selection: appTabSelection)")
+end = p.index('        .accessibilityIdentifier("app.compact-tabs")', start)
+edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
+            homeRoot
+                .tabItem { Label("首页", systemImage: "house.fill") }
+                .tag(AppTab.home)
 
             ClashFeatureNavigationContainer {
-                GoldenFlowUtilitiesDestinationAdapter(
-                    vpn: vpn, command: command, connections: connections,
-                    networkQuality: networkQuality, stun: stun, proxyShare: proxyShare,
-                    destination: .logs, activityLens: $clashXLogLens,
-                    usesRegularDetailLayout: false, profiles: profiles)
+                regularRoot(for: .proxies)
             }
-            .tabItem { Label("日志", systemImage: "list.bullet.rectangle") }
-            .tag(AppTab.logs)""")
-edit(shell, "    @State private var activityLens:", "    @State private var clashXLogLens: ClashActivityLens = .logs\n    @State private var activityLens:")
-edit(shell, 'Label("Utilities", systemImage: ClashSymbol.briefcaseCircleFill.name)', 'Label("工具", systemImage: "terminal.fill")')
-edit(shell, 'Label("More", systemImage: ClashSymbol.ellipsisCircleFill.name)', 'Label("设置", systemImage: "gear.circle.fill")')
+            .tabItem { Label("代理", systemImage: "square.grid.2x2.fill") }
+            .tag(AppTab.proxies)
+
+            Group {
+                if navigationState.selectedRoot == .utilities || navigationState.selectedRoot == .activity {
+                    utilitiesRoot(ownsNavigationContainer: true)
+                } else {
+                    ClashFeatureNavigationContainer {
+                        List {
+                            Section("配置") {
+                                Button { navigate(to: .profiles) } label: {
+                                    Label("配置管理 · 订阅与导入", systemImage: "folder")
+                                }
+                            }
+                            Section("网络") {
+                                Button {
+                                    activityLens = .logs
+                                    navigate(to: .utilities(.activity))
+                                } label: { Label("日志", systemImage: "list.bullet.rectangle") }
+                                Button { navigate(to: .utilities(.root)) } label: {
+                                    Label("网络工具", systemImage: "terminal")
+                                }
+                            }
+                            Section("设置") {
+                                NavigationLink {
+                                    moreRoot(ownsNavigationContainer: false)
+                                } label: { Label("高级设置与外观", systemImage: "gearshape") }
+                            }
+                        }
+                        .listStyle(.insetGrouped)
+                        .navigationTitle("设置")
+                    }
+                }
+            }
+            .tabItem { Label("设置", systemImage: "gearshape.fill") }
+            .tag(AppTab.more)
+        }
+        .tint(Color(red: 0.62, green: 0.34, blue: 1))
+""")
 
 groups = ui / "ClashProxiesSystemList.swift"
 p = groups.read_text()
