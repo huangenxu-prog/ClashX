@@ -1,0 +1,60 @@
+name: ClashX iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Record toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+          test "$(xcodebuild -version | awk '/^Xcode / {print int($2)}')" -ge 27
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+        with:
+          go-version: '1.26.11'
+          cache: false
+      - name: Install pinned build tools
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xg"
+          echo "$(dirname "$(find "$RUNNER_TEMP/xg" -type f -name xcodegen | head -1)")" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Prepare and verify sources, SDK and Xcode project
+        run: bash scripts/prepare.sh
+      - name: Run protocol and configuration tests
+        run: bash scripts/test-core.sh "$PWD/.build/Clash-Client/.build/dependencies/kernel"
+      - name: Build and inspect unsigned arm64 IPA
+        run: bash scripts/build-device.sh
+      - name: Upload IPA and entitlement templates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ClashX-1.0-unsigned
+          if-no-files-found: error
+          path: |
+            .build/output/*.ipa
+            .build/output/*.entitlements
+          include-hidden-files: true
+      - name: Render actual simulator launch
+        run: bash scripts/simulator.sh
+      - name: Upload build logs and available screenshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ClashX-diagnostics
+          path: |
+            .build/output/*.png
+            .build/output/*.log
+          include-hidden-files: true
