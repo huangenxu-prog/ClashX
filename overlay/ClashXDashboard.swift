@@ -10,17 +10,23 @@ struct ClashXDashboard: View {
     @State private var traffic = ClashTrafficSnapshot()
     @State private var memory: Int64 = 0
 
+    @Environment(\.colorScheme) private var scheme
+    private let violet = Color(red: 0.62, green: 0.34, blue: 1)
+    private let cyan = Color(red: 0.10, green: 0.72, blue: 1)
+    private var canvas: Color { scheme == .dark ? Color(red: 0.045, green: 0.045, blue: 0.085) : Color(uiColor: .systemGroupedBackground) }
+    private var surface: Color { scheme == .dark ? Color(red: 0.115, green: 0.105, blue: 0.19) : Color(uiColor: .secondarySystemGroupedBackground) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("仪表盘").font(.largeTitle.bold())
+                    Text("ClashX").font(.largeTitle.bold())
                     Spacer()
                     Button {
                         perform(.performPrimaryAction(connection.primaryAction))
                     } label: {
                         Image(systemName: "power.circle.fill").font(.largeTitle)
-                            .foregroundStyle(connection.phase == .connected ? Color.green : Color.accentColor)
+                            .foregroundStyle(connection.phase == .connected ? Color.green : violet)
                     }
                     .disabled(!connection.primaryActionEnabled)
                     .accessibilityLabel(Text(connection.primaryActionTitle ?? connection.title))
@@ -46,13 +52,11 @@ struct ClashXDashboard: View {
                         Button { perform(issue.kind.lineTapCommand) } label: { Text(clash: issue.text) }
                     }
                 }
-                if command.isConnected {
-                    HStack(spacing: 16) {
-                        trafficCard("上传", rate: traffic.upload, total: traffic.uploadTotal, samples: traffic.uploadHistory, icon: "arrow.up.circle.fill")
-                        trafficCard("下载", rate: traffic.download, total: traffic.downloadTotal, samples: traffic.downloadHistory, icon: "arrow.down.circle.fill")
-                    }
+                HStack(spacing: 12) {
+                        trafficCard("上传", rate: traffic.upload, total: traffic.uploadTotal, samples: traffic.uploadHistory, icon: "arrow.up.circle.fill", color: violet)
+                        trafficCard("下载", rate: traffic.download, total: traffic.downloadTotal, samples: traffic.downloadHistory, icon: "arrow.down.circle.fill", color: cyan)
                 }
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
                     Button { perform(.openProxies) } label: {
                         card("策略组") { Image(systemName: "rectangle.3.group.fill") }
                     }
@@ -64,7 +68,7 @@ struct ClashXDashboard: View {
             .buttonStyle(.plain)
             .padding()
         }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(canvas.ignoresSafeArea())
         .onReceive(command.$traffic) { traffic = $0 }
         .onReceive(command.$memoryBytes) { memory = $0 }
     }
@@ -73,11 +77,11 @@ struct ClashXDashboard: View {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
     }
 
-    private func trafficCard(_ title: String, rate: Int64, total: Int64, samples: [Int64], icon: String) -> some View {
+    private func trafficCard(_ title: String, rate: Int64, total: Int64, samples: [Int64], icon: String, color: Color) -> some View {
         card(title, icon: icon) {
-            Text(size(rate) + "/s").font(.title2.weight(.medium).monospacedDigit())
-            Text(size(total)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-            TrafficLineChart(data: samples.map { CGFloat($0) })
+            Text(command.isConnected ? size(rate) + "/s" : "—").font(.title2.weight(.medium).monospacedDigit()).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            Text(command.isConnected ? size(total) : "—").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            TrafficLineChart(data: command.isConnected ? samples.map { CGFloat($0) } : [], lineColor: color, chartHeight: 76)
         }
     }
 
@@ -89,7 +93,7 @@ struct ClashXDashboard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(violet.opacity(scheme == .dark ? 0.22 : 0.10), lineWidth: 1) }
     }
 }
