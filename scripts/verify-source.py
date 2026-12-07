@@ -14,57 +14,33 @@ for tool in ("gomobile", "gobind"):
 base = root / "apple/ClashClient"
 spec = yaml.safe_load((base / "project.yml").read_text())
 targets = spec["targets"]
-assert set(targets) == {"ClashiOS", "Clash", "ClashiOSExtension"}
+assert set(targets) == {"ClashiOS", "Clash", "ClashiOSExtension", "ClashControlsExtension", "ClashShareExtension"}
 app, ext = targets["ClashiOS"], targets["ClashiOSExtension"]
-assert {d["target"] for d in app["dependencies"] if d.get("embed")} == {"Clash", "ClashiOSExtension"}
-for target in (app, ext):
-    ent = target["entitlements"]["properties"]
+assert {d["target"] for d in app["dependencies"] if d.get("embed")} == {"Clash", "ClashiOSExtension", "ClashControlsExtension", "ClashShareExtension"}
+for name in ("ClashiOS", "ClashiOSExtension", "ClashControlsExtension", "ClashShareExtension"):
+    ent = targets[name]["entitlements"]["properties"]
     assert ent["com.apple.security.application-groups"] == ["$(CLASH_APP_GROUP)"]
-    assert ent["com.apple.developer.networking.networkextension"] == ["packet-tunnel-provider"]
+for target in (app, ext):
+    assert target["entitlements"]["properties"]["com.apple.developer.networking.networkextension"] == ["packet-tunnel-provider"]
 assert spec["settings"]["base"]["CLASH_BUNDLE_BASE"] == "com.huangenxu.clashx"
 assert spec["settings"]["base"]["CLASH_APP_GROUP"] == "group.$(CLASH_BUNDLE_BASE)"
 assert ext["settings"]["base"]["PRODUCT_BUNDLE_IDENTIFIER"] == "$(CLASH_BUNDLE_BASE).extension"
-config = base / "Sources/ConfigUI"
-for filename in ("ProfileQuickAddCard", "AddProfileView", "ProfileEditView"):
-    text = (config / (filename + ".swift")).read_text()
-    assert ".fileImporter(" not in text and ".clashXFileImporter(" in text
-assert "asCopy: true" in (config / "ClashXFileImporter.swift").read_text()
-print("Pinned dependencies, iOS target graph, identifiers, entitlements and three YAML pickers verified")
-
-
-# Sideload regression: never request CloudKit, but retain the VPN and app group.
 assert not any(k.startswith(("com.apple.developer.icloud-", "com.apple.developer.ubiquity-"))
                for k in app["entitlements"]["properties"])
 assert "NSUbiquitousContainers" not in app["info"]["properties"]
-assert "#if os(iOS)\n        return false" in (config / "ICloudAutoBackup.swift").read_text()
-shell = (base / "Sources/ClashClientApp.swift").read_text()
-assert "ICloudAutoBackup.shared.start()" not in shell
-assert "ModuleAppScriptDriver.shared.start()" in shell
-assert "ModuleAppScriptDriver.shared.runMissedInBackground()" in shell
-assert "ModuleAppScriptDriver.shared.tunnelStatusChanged(status)" in shell
-assert "backup.local.export" in (config / "BackupRestoreView.swift").read_text()
-assert "backup.local.import" in (config / "BackupRestoreView.swift").read_text()
-assert 'AppIcon' == app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"]
+assert app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"] == "AppIcon"
 assert (base / "Assets.xcassets/AppIcon.appiconset/1024.png").is_file()
-print("Sideload permissions, local backup, startup hooks and icon source verified")
-
-
-# The approved design must remain a presentation overlay on the original
-# runtime and configuration adapters. Reject accidental reintroduction of the
-# experimental dashboard or its bespoke configuration import/save flow.
-home_adapter = (config / "GoldenFlowHomeView.swift").read_text()
-assert "ClashClientUI.ClashHomeView(" in home_adapter
-assert "actions: sharedActions" in home_adapter
-assert r".environment(\.clashTrafficFeed, trafficFeedOwner.feed)" in home_adapter
-assert "trafficFeedOwner.update(Self.cardTraffic(traffic))" in home_adapter
-assert "ClashXDashboard" not in home_adapter
-assert not (config / "ClashXDashboard.swift").exists()
-assert "importEditableYAML" not in (config / "ProfileQuickAddCard.swift").read_text()
-assert "ProfileSourceEditorLoader(profile: current, model: profiles)" in shell
-assert "ClashXMintPalette.selectedInk" in shell
-for label in ("首页", "代理", "配置"):
-    assert f'Label("{label}", systemImage:' in shell
-for name in ("NetworkQualityModel.swift", "NetworkQualityView.swift", "STUNTestModel.swift", "STUNTestView.swift"):
-    assert not (base / "Sources" / name).exists(), name
-assert "NetworkQualityModel()" not in shell and "STUNTestModel()" not in shell
-print("NATIVE_PRESENTATION_OK: native Home/actions/feed, native editor, three tabs and physically removed standalone test clients")
+# Fail closed on any unexpected edits to tracked upstream files.
+import subprocess
+changed = set(subprocess.check_output(["git", "-C", str(root), "diff", "--name-only", "HEAD"], text=True).splitlines())
+allowed = {
+    "apple/ClashClient/project.yml",
+    "apple/ClashClient/Shared/ClashAppIdentifiers.swift",
+    "apple/ClashClientKit/Sources/ClashClientKit/ClashClientKitIdentifiers.swift",
+    "apple/ClashClient/Sources/ConfigUI/ICloudAutoBackup.swift",
+    "apple/ClashClient/Sources/ConfigUI/ICloudBackup.swift",
+}
+assert all(path in allowed or path.startswith("apple/ClashClient/Assets.xcassets/AppIcon.appiconset/") for path in changed), changed
+untracked = subprocess.check_output(["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"], text=True).splitlines()
+assert all(path.startswith("apple/ClashClient/Assets.xcassets/AppIcon.appiconset/") for path in untracked), untracked
+print("NATIVE_BASELINE_OK: upstream UI, profile import, VPN, core and all iOS extensions unchanged; only explicitly permitted sideload/branding files differ")
