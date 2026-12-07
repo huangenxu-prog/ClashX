@@ -390,8 +390,8 @@ edit(shell, '                Section("本地配置") {', '''                Sect
 # navigation patches have finished, retaining their actions.
 edit(shell, 'Label("导入配置 / 配置管理", systemImage: "folder.badge.plus")',
      'clashXSettingsRow("配置管理", icon: "doc.text.fill", color: .indigo)')
-edit(shell, 'Label("规则提供者", systemImage: "shippingbox")',
-     'clashXSettingsRow("规则提供者", icon: "shippingbox", color: .blue)')
+edit(shell, 'Label("网络工具", systemImage: "terminal")',
+     'clashXSettingsRow("网络工具", icon: "waveform.path", color: .blue)')
 p = shell.read_text()
 p += """
 
