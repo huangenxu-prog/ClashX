@@ -47,3 +47,24 @@ assert "backup.local.import" in (config / "BackupRestoreView.swift").read_text()
 assert 'AppIcon' == app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"]
 assert (base / "Assets.xcassets/AppIcon.appiconset/1024.png").is_file()
 print("Sideload permissions, local backup, startup hooks and icon source verified")
+
+
+# The approved design must remain a presentation overlay on the original
+# runtime and configuration adapters. Reject accidental reintroduction of the
+# experimental dashboard or its bespoke configuration import/save flow.
+home_adapter = (config / "GoldenFlowHomeView.swift").read_text()
+assert "ClashClientUI.ClashHomeView(" in home_adapter
+assert "actions: sharedActions" in home_adapter
+assert r".environment(\.clashTrafficFeed, trafficFeedOwner.feed)" in home_adapter
+assert "trafficFeedOwner.update(Self.cardTraffic(traffic))" in home_adapter
+assert "ClashXDashboard" not in home_adapter
+assert not (config / "ClashXDashboard.swift").exists()
+assert "importEditableYAML" not in (config / "ProfileQuickAddCard.swift").read_text()
+assert "ProfileSourceEditorLoader(profile: current, model: profiles)" in shell
+assert "ClashXMintPalette.selectedInk" in shell
+for label in ("首页", "代理", "配置"):
+    assert f'Label("{label}", systemImage:' in shell
+for name in ("NetworkQualityModel.swift", "NetworkQualityView.swift", "STUNTestModel.swift", "STUNTestView.swift"):
+    assert not (base / "Sources" / name).exists(), name
+assert "NetworkQualityModel()" not in shell and "STUNTestModel()" not in shell
+print("NATIVE_PRESENTATION_OK: native Home/actions/feed, native editor, three tabs and physically removed standalone test clients")
