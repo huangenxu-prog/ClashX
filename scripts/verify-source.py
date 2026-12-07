@@ -30,3 +30,18 @@ for filename in ("ProfileQuickAddCard", "AddProfileView", "ProfileEditView"):
     assert ".fileImporter(" not in text and ".clashXFileImporter(" in text
 assert "asCopy: true" in (config / "ClashXFileImporter.swift").read_text()
 print("Pinned dependencies, iOS target graph, identifiers, entitlements and three YAML pickers verified")
+
+
+# Sideload regression: never request CloudKit, but retain the VPN and app group.
+assert not any(k.startswith(("com.apple.developer.icloud-", "com.apple.developer.ubiquity-"))
+               for k in app["entitlements"]["properties"])
+assert "NSUbiquitousContainers" not in app["info"]["properties"]
+assert "#if os(iOS)\n        return false" in (config / "ICloudAutoBackup.swift").read_text()
+shell = (base / "Sources/ClashClientApp.swift").read_text()
+assert "ICloudAutoBackup.shared.start()" not in shell
+assert "ModuleAppScriptDriver.shared.start()" not in shell
+assert "backup.local.export" in (config / "BackupRestoreView.swift").read_text()
+assert "backup.local.import" in (config / "BackupRestoreView.swift").read_text()
+assert 'AppIcon' == app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"]
+assert (base / "Assets.xcassets/AppIcon.appiconset/1024.png").is_file()
+print("Sideload permissions, local backup, startup hooks and icon source verified")
