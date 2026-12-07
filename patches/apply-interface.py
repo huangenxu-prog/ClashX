@@ -123,8 +123,30 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
                                 Text("配置").font(.largeTitle.bold()).padding(.bottom, 4)
                                 Text("YAML 与规则管理").font(.subheadline).foregroundStyle(ClashXMintPalette.secondary)
                                 VStack(spacing: 0) {
+                                    if let current = profiles.profiles.first(where: { $0.id == profiles.activeProfileID }) {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                Text("当前配置").font(.caption).foregroundStyle(ClashXMintPalette.secondary)
+                                                Text(ProfileRowPresentation.label(for: current, locale: .current))
+                                                    .font(.title3.bold()).lineLimit(2)
+                                            }
+                                            Spacer()
+                                            Image(systemName: "doc.text").foregroundStyle(ClashXMintPalette.start)
+                                        }
+                                        .padding(14)
+                                        Divider().padding(.leading, 14)
+                                        if profiles.hasEditableSource(for: current) {
+                                            NavigationLink {
+                                                ProfileSourceEditorLoader(profile: current, model: profiles)
+                                                    .configurationEditorOwnsItsScreen()
+                                            } label: {
+                                                clashXRow("编辑 YAML / 保存校验", icon: "pencil")
+                                            }
+                                            Divider().padding(.leading, 48)
+                                        }
+                                    }
                                     Button { navigate(to: .profiles) } label: {
-                                        clashXRow("本地配置 / 在线订阅", icon: "doc.text")
+                                        clashXRow("本地配置 / 在线订阅 / 导出", icon: "doc.text")
                                     }
                                     Divider().padding(.leading, 48)
                                     NavigationLink { regularRoot(for: .rules) } label: {
@@ -576,8 +598,7 @@ anchor = "    @GestureState private var mintSlide: CGFloat = 0"
 assert p.count(anchor) == 1
 p = p.replace(anchor, "    @Environment(\\.clashXNetworkType) private var mintNetworkType\n" + anchor)
 p = p.replace('mintDetail("网络地址", symbol: "wifi", value: snapshot.home.lanAddress ?? "—")',
-              'mintDetail("网络类型", symbol: "wifi", value: mintNetworkType)
-                .padding(.vertical, extra / 8)')
+              'mintDetail("网络类型", symbol: "wifi", value: mintNetworkType)\n                .padding(.vertical, extra / 8)')
 p += r'''
 
 private struct ClashXNetworkTypeKey: EnvironmentKey {
