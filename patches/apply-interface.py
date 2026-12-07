@@ -292,3 +292,20 @@ private struct ClashXConfigurationPage: View {
 }
 """
 shell.write_text(p)
+
+
+# Report the actual storage state and preserve the underlying import failure
+# reason. Never fake a shared container using private app storage.
+edit(shell, '                Section("本地配置") {', '''                Section("存储权限") {
+                    if ClashAppIdentifiers.appGroupContainer == nil {
+                        Text("App Group 不可用：当前签名未提供可访问的共享容器。VPN 扩展也需要该权限。")
+                            .foregroundStyle(.red)
+                    } else {
+                        Label("共享容器可用", systemImage: "checkmark.circle")
+                            .foregroundStyle(.green)
+                    }
+                }
+                Section("本地配置") {''')
+quick = app / "ConfigUI/ProfileQuickAddCard.swift"
+edit(quick, "                    classified?.localizedDescription ?? error.localizedDescription,",
+     "                    (classified?.localizedDescription ?? error.localizedDescription) + \"\\n\" + error.localizedDescription,")
