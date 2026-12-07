@@ -128,12 +128,6 @@ new = '''#elseif os(iOS)
 assert source.count(old) == 1
 container.write_text(source.replace(old, new))
 
-shell = base / "Sources/ClashClientApp.swift"
-source = shell.read_text()
-old = 'Text("App Group 不可用：当前签名未提供可访问的共享容器。VPN 扩展也需要该权限。")'
-assert source.count(old) == 1
-source = source.replace(old, r'Text("App Group 不可用：签名没有授予可写的共享容器。\n要求：\(ClashAppIdentifiers.appGroup)")')
-shell.write_text(source)
 assert group in ids.read_text()
 assert 'appendingPathComponent("ClashX", isDirectory: true)' in container.read_text()
 assert project["settings"]["base"]["CLASH_BUNDLE_BASE"] == "com.huangenxu.clashx"
