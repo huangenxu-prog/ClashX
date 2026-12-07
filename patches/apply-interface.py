@@ -611,3 +611,71 @@ public extension EnvironmentValues {
 '''
 home.write_text(p)
 print("PRUNE_OK: standalone network quality and STUN client implementations removed")
+
+
+# #23 device crash: AppShellView.body.getter exhausted the main-thread stack
+# while decoding nested generic types. Introduce fixed, shallow type-erasure
+# boundaries, preserving modifier order, identity, actions and state ownership.
+p = shell.read_text()
+start = p.index("    var body: some View {", p.index("struct AppShellView"))
+end = p.index("\n    }\n", start)
+body = p[start:end]
+assert body.count("        debugGateShell\n") == 1
+body = body.replace("        debugGateShell\n", "        let stage0 = AnyView(debugGateShell\n", 1)
+boundaries = [
+    "        .task { await loseTheProfileSheetIfRequested() }",
+    "        .clashSheet(item: shellSheet, onDismiss: activeRuntimeDidChange)",
+    "        .transformEnvironment(\\.locale)",
+    "        .task {\n",
+    "        .onReceive(profiles.$activeProfileID",
+    "        .onChange(of: command.tunnelIsUp)",
+    "        .onReceive(\n            NotificationCenter.default.publisher(",
+    "        .modifier(InstallLinkConfirmationAlert(",
+    "        .onChange(of: scenePhase) { phase in",
+    "        .task {\n",
+    "        .onReceive(NotificationCenter.default.publisher(for: ProviderFirstLoadRetry.didRefreshNotification))",
+    "        .onOpenURL { url in",
+    "        .onReceive(NotificationCenter.default.publisher(for: .clashModeChosenElsewhere)",
+]
+cursor = 0
+for stage, marker in enumerate(boundaries, 1):
+    pos = body.index(marker, cursor)
+    insertion = f"        )\n        let stage{stage} = AnyView(stage{stage - 1}\n"
+    body = body[:pos] + insertion + body[pos:]
+    cursor = pos + len(insertion) + len(marker)
+body += f"\n        )\n        return stage{len(boundaries)}"
+p = p[:start] + body + p[end:]
+# Break the compact/regular shell and heavyweight navigation destination type
+# propagation before it reaches the top-level SwiftUI body.
+for before, after in [
+    ("case .compactTabs:\n                compactTabShell", "case .compactTabs:\n                AnyView(compactTabShell)"),
+    ("case .regularSidebar:\n                regularSidebarShell", "case .regularSidebar:\n                AnyView(regularSidebarShell)"),
+    ('            homeRoot\n                .tabItem { Label("首页"', '            AnyView(homeRoot)\n                .tabItem { Label("首页"'),
+    ("                regularRoot(for: .proxies)\n            }\n            .tabItem", "                AnyView(regularRoot(for: .proxies))\n            }\n            .tabItem"),
+    ("                    utilitiesRoot(ownsNavigationContainer: true)\n                } else", "                    AnyView(utilitiesRoot(ownsNavigationContainer: true))\n                } else"),
+    ("NavigationLink { regularRoot(for: .rules) }", "NavigationLink { AnyView(regularRoot(for: .rules)) }"),
+    ("NavigationLink { regularDestination(for: .utilities(.providers)) }", "NavigationLink { AnyView(regularDestination(for: .utilities(.providers))) }"),
+    ("                                        regularDestination(for: .utilities(.logs))", "                                        AnyView(regularDestination(for: .utilities(.logs)))"),
+    ("                                        regularDestination(for: .utilities(.requests))", "                                        AnyView(regularDestination(for: .utilities(.requests)))"),
+]:
+    assert p.count(before) == 1, before
+    p = p.replace(before, after)
+shell.write_text(p)
+
+# Preserve existing Home layout and all native action handlers; only stop
+# opaque generic types from combining the upstream and custom hierarchies.
+p = home.read_text()
+anchor = """        if presentationClass == .compactTouch {
+            mintDashboard
+        } else {
+            originalBody
+        }"""
+assert p.count(anchor) == 1
+p = p.replace(anchor, """        if presentationClass == .compactTouch {
+            AnyView(mintDashboard)
+        } else {
+            AnyView(originalBody)
+        }""")
+home.write_text(p)
+assert "return stage13" in shell.read_text()
+print("STACK_DEPTH_OK: bounded AppShellView modifier stages and navigation type boundaries")
