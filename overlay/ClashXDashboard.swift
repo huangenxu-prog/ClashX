@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import ClashClientUI
 
@@ -74,7 +75,7 @@ struct ClashXDashboard: View {
     }
 
     private func size(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
+        Foundation.ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
     }
 
     private func trafficCard(_ title: String, rate: Int64, total: Int64, samples: [Int64], icon: String, color: Color) -> some View {
