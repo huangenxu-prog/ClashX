@@ -71,28 +71,39 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
                     utilitiesRoot(ownsNavigationContainer: true)
                 } else {
                     ClashFeatureNavigationContainer {
-                        List {
-                            Section("配置") {
-                                Button { navigate(to: .profiles) } label: {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("配置").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                                VStack(spacing: 0) {
+                                    Button { navigate(to: .profiles) } label: {
                                     Label("配置管理 · 订阅与导入", systemImage: "folder")
+                                    }
                                 }
-                            }
-                            Section("网络") {
-                                Button {
-                                    activityLens = .logs
-                                    navigate(to: .utilities(.activity))
-                                } label: { Label("日志", systemImage: "list.bullet.rectangle") }
-                                Button { navigate(to: .utilities(.providers)) } label: {
-                                    Label("规则提供者", systemImage: "shippingbox")
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                                Text("活动").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                                VStack(spacing: 0) {
+                                    Button {
+                                        activityLens = .logs
+                                        navigate(to: .utilities(.activity))
+                                    } label: { clashXSettingsRow("日志", icon: "list.bullet.rectangle", color: .orange) }
+                                    Divider().padding(.leading, 56)
+                                    Button { navigate(to: .utilities(.root)) } label: {
+                                    Label("网络工具", systemImage: "terminal")
+                                    }
                                 }
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                                Text("高级").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                                VStack(spacing: 0) {
+                                    NavigationLink {
+                                        moreRoot(ownsNavigationContainer: false)
+                                    } label: { clashXSettingsRow("高级设置与外观", icon: "gearshape.fill", color: .indigo) }
+                                }
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                             }
-                            Section("设置") {
-                                NavigationLink {
-                                    moreRoot(ownsNavigationContainer: false)
-                                } label: { Label("高级设置与外观", systemImage: "gearshape") }
-                            }
+                            .buttonStyle(.plain)
+                            .padding(16)
                         }
-                        .listStyle(.insetGrouped)
+                        .background(Color(uiColor: .systemGroupedBackground))
                         .navigationTitle("设置")
                     }
                 }
@@ -103,34 +114,18 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
         .tint(Color(red: 0.62, green: 0.34, blue: 1))
 """)
 
-groups = ui / "ClashProxiesSystemList.swift"
-p = groups.read_text()
-start = p.index("        ForEach(memberOrder(group))")
-end = p.index("        if !group.hasEveryMember", start)
-rows = p[start:end].rstrip()
-edit(groups, p[start:end], """        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-""" + "\n".join("    " + line for line in rows.splitlines()) + """
-        }
-        .buttonStyle(.borderless)
-""")
 groups = ui / "ClashProxiesView.swift"
-edit(groups, "        let initialExpanded = ClashProxyBrowsing", "        let requestedExpansion = ClashProxyBrowsing")
-edit(groups, "        let initialOrderingGroupNames", """        let selectors = snapshot.proxies.groups.filter { $0.type.lowercased() == "selector" }.map(\\.name)
-        let initialExpanded = requestedExpansion.union(selectors)
-        let initialOrderingGroupNames""")
-edit(groups, "    @State private var gridColumnCount = 2", "    @State private var initializedSelectorGroups = false\n    @State private var gridColumnCount = 2")
-edit(groups, "                applyInitialDestination()", """                initializeSelectorGroups()
-                applyInitialDestination()""")
-edit(groups, "            .task(id: ProxyIndexPreparationKey(", """            .onChange(of: snapshot.proxies.groups.map(\\.name)) { _ in initializeSelectorGroups() }
-            .task(id: ProxyIndexPreparationKey(""")
-edit(groups, "    private func applyInitialDestination() {", """    private func initializeSelectorGroups() {
-        guard !initializedSelectorGroups, !snapshot.proxies.groups.isEmpty else { return }
-        initializedSelectorGroups = true
-        expanded.formUnion(snapshot.proxies.groups.filter { $0.type.lowercased() == "selector" }.map(\\.name))
+# Use the upstream card/accordion renderer, not list rows squeezed into cards.
+# The card renderer already implements selection, testing, scripts, refusals,
+# search, incremental rendering and scroll-to-selection.
+p = groups.read_text()
+start = p.index("    private var root: some View {")
+end = p.index("    private var legacyRoot: some View {", start)
+edit(groups, p[start:end], """    private var root: some View {
+        legacyRoot
     }
 
-    private func applyInitialDestination() {""")
-
+""")
 
 # Compact client: keep essential utilities only; retain underlying enums and
 # core integrations so existing deep links and profile semantics remain valid.
@@ -389,3 +384,32 @@ edit(shell, '                Section("本地配置") {', '''                Sect
                     .accessibilityIdentifier("clashx.default.yaml")
                 }
                 Section("本地配置") {''')
+
+
+# Style the real existing configuration/provider links after the prior
+# navigation patches have finished, retaining their actions.
+edit(shell, 'Label("导入配置 / 配置管理", systemImage: "folder.badge.plus")',
+     'clashXSettingsRow("配置管理", icon: "doc.text.fill", color: .indigo)')
+edit(shell, 'Label("规则提供者", systemImage: "shippingbox")',
+     'clashXSettingsRow("规则提供者", icon: "shippingbox", color: .blue)')
+p = shell.read_text()
+p += """
+
+private func clashXSettingsRow(_ title: String, icon: String, color: Color) -> some View {
+    HStack(spacing: 12) {
+        Image(systemName: icon)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: 32, height: 32)
+            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+        Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+        Spacer(minLength: 4)
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 11)
+    .contentShape(Rectangle())
+}
+"""
+shell.write_text(p)
