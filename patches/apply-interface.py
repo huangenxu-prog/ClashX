@@ -177,3 +177,118 @@ edit(shell, "                async let scripts: Void = ModuleAppScriptDriver.sha
 edit(shell, "                await scripts\n", "")
 edit(shell, "        MainActor.assumeIsolated { ModuleAppScriptDriver.shared.start() }\n", "")
 edit(shell, "        ModuleAppScriptDriver.shared.tunnelStatusChanged(status)\n", "")
+
+
+# A native configuration sheet, independent of the upstream door/presenter
+# recovery machinery. Both compact entry points open the same live importer.
+edit(shell, "    @StateObject private var profileImports = ProfileImportRouter()", """    @StateObject private var profileImports = ProfileImportRouter()
+    @State private var clashXConfigurationPresented = false""")
+edit(shell, "            openProfiles: {", """            openProfiles: {
+                if shellLayout == .compactTabs {
+                    clashXConfigurationPresented = true
+                    return
+                }""")
+edit(shell, 'Button { navigate(to: .profiles) } label: {\n                                    Label("配置管理 · 订阅与导入", systemImage: "folder")', 'Button { clashXConfigurationPresented = true } label: {\n                                    Label("导入配置 / 配置管理", systemImage: "folder.badge.plus")')
+edit(shell, '        .accessibilityIdentifier("app.compact-tabs")', """        .sheet(isPresented: $clashXConfigurationPresented) {
+            ClashXConfigurationPage(profiles: profiles, importRouter: profileImports,
+                                    command: command, onChanged: activeRuntimeDidChange)
+        }
+        .accessibilityIdentifier("app.compact-tabs")""")
+edit(home, '            throughDoor("home.profiles", openProfiles)', '            openProfiles()')
+edit(home, '            throughDoor("home.primary-action", openProfiles)', '            openProfiles()')
+dashboard = app / "ConfigUI/ClashXDashboard.swift"
+edit(dashboard, 'Text(profileName ?? "选择配置")', 'Text(profileName ?? "导入配置（本地 YAML / 订阅）")')
+p = shell.read_text()
+p += """
+
+// Explicit entry point for complete configuration import. The original
+// ProfileQuickAddController performs the real YAML parsing/persistence.
+private struct ClashXConfigurationPage: View {
+    let profiles: ProfilesViewModel
+    let importRouter: ProfileImportRouter
+    let command: ClashCommandClient
+    let onChanged: () -> Void
+    @Environment(\\.dismiss) private var dismiss
+    @StateObject private var importer: ProfileQuickAddController
+    @State private var sawBusy = false
+    @State private var imported = false
+
+    init(profiles: ProfilesViewModel, importRouter: ProfileImportRouter,
+         command: ClashCommandClient, onChanged: @escaping () -> Void) {
+        self.profiles = profiles
+        self.importRouter = importRouter
+        self.command = command
+        self.onChanged = onChanged
+        _importer = StateObject(wrappedValue: ProfileQuickAddController(model: profiles, target: .profile))
+    }
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("本地配置") {
+                    Button {
+                        imported = false
+                        importer.showsImporter = true
+                    } label: {
+                        Label("导入本地 YAML 文件", systemImage: "doc.badge.plus")
+                    }
+                    .disabled(importer.state.isBusy)
+                    .accessibilityIdentifier("clashx.import.local")
+                }
+                Section("订阅地址") {
+                    TextField("https://example.com/config.yaml", text: $importer.state.text)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("添加订阅") {
+                        imported = false
+                        importer.submitTyped()
+                    }
+                    .disabled(!importer.state.canSubmit)
+                }
+                Section("配置管理") {
+                    NavigationLink {
+                        ShellProfileCenter(profiles: profiles, importRouter: importRouter,
+                                           initialDestination: .profiles, ownsNavigationContainer: false,
+                                           onActiveRuntimeChanged: onChanged, selections: command)
+                    } label: {
+                        Label("已保存的配置", systemImage: "folder")
+                    }
+                }
+                if importer.state.isBusy {
+                    Section { ProgressView("正在验证并导入配置…") }
+                }
+                if case .failed(let message) = importer.state.phase {
+                    Section { Text(message).foregroundStyle(.red) }
+                }
+                if imported {
+                    Section { Label("配置已导入", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                }
+            }
+            .navigationTitle("导入配置")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+            .clashXFileImporter(isPresented: $importer.showsImporter,
+                                allowedContentTypes: importer.importContentTypes,
+                                allowsMultipleSelection: false) { result in
+                importer.importFile(result)
+            }
+            .onChange(of: importer.state.phase) { phase in
+                if importer.state.isBusy { sawBusy = true }
+                else if sawBusy {
+                    sawBusy = false
+                    if case .idle = phase {
+                        imported = true
+                        onChanged()
+                    }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+"""
+shell.write_text(p)
