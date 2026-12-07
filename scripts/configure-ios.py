@@ -76,7 +76,7 @@ for filename, expected_sha in icon_files.items():
     url = f"https://raw.githubusercontent.com/SagerNet/sing-box-for-apple/{icon_revision}/SFI/Assets.xcassets/AppIcon.appiconset/{filename}"
     subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "90", url, "-o", str(dest)], check=True)
     data = dest.read_bytes()
-    actual_sha = hashlib.sha1(f"blob {len(data)}\\0".encode() + data).hexdigest()
+    actual_sha = hashlib.sha1(f"blob {len(data)}".encode() + bytes([0]) + data).hexdigest()
     assert actual_sha == expected_sha, f"Unexpected sing-box icon asset: {filename}"
 
 app["sources"] = [source for source in app["sources"]
