@@ -331,7 +331,7 @@ edit(quick, "    func importFile(_ result: Result<[URL], Error>) {", '''    func
 
     func importFile(_ result: Result<[URL], Error>) {''')
 edit(shell, "    @State private var imported = false", '''    @State private var imported = false
-    @State private var yamlDraft = Self.defaultYAML
+    @State private var yamlDraft = ClashXConfigurationPage.defaultYAML
 
     private static let defaultYAML = """
     mode: rule
