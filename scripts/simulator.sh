@@ -10,4 +10,4 @@ xcrun simctl bootstatus "$id" -b
 xcrun simctl install "$id" "$root/.build/simulator/Build/Products/Debug-iphonesimulator/Clash.app"
 xcrun simctl launch "$id" com.huangenxu.clashx -AppleLanguages '(zh-Hans)'
 sleep 6
-xcrun simctl io "$id" screenshot "$out/Simulator-launch.png"
+xcrun simctl io "$id" screenshot --display=1 "$out/Simulator-launch.png"
