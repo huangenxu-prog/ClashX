@@ -274,7 +274,7 @@ p = p[:i] + r'''
                     mintStartCard
                     mintModeCard
                     commonCard(.traffic)
-                    mintNetworkCard
+                    mintNetworkCard(extra: max(0, min(60, geometry.size.height - 650)))
                 }
                 .frame(minHeight: max(0, geometry.size.height - 24), alignment: .top)
                 .padding(.horizontal, 14)
@@ -389,16 +389,19 @@ p = p[:i] + r'''
         .background(ClashXMintPalette.surface, in: RoundedRectangle(cornerRadius: 22))
     }
 
-    private var mintNetworkCard: some View {
+    private func mintNetworkCard(extra: CGFloat) -> some View {
         mintPanel {
             mintDetail("网络地址", symbol: "wifi", value: snapshot.home.lanAddress ?? "—")
             Divider().overlay(ClashXMintPalette.border)
-            mintDetail("出口节点", symbol: "server.rack", value: snapshot.connection.selectedRouteName ?? "—")
+            mintDetail("出口节点", symbol: "server.rack", value: snapshot.connection.selectedRouteName ?? (connection.phase != .connected ? "—" : snapshot.home.routing.mode == .rule ? "按规则分流" : snapshot.home.routing.mode == .direct ? "DIRECT" : "—"))
+                .padding(.vertical, extra / 8)
             Divider().overlay(ClashXMintPalette.border)
             mintDetail("延迟", symbol: "clock", value: snapshot.connection.selectedRouteDelayMilliseconds.map { "\($0) ms" } ?? "—",
                        tint: snapshot.connection.selectedRouteDelayMilliseconds == nil ? ClashXMintPalette.secondary : ClashXMintPalette.success)
+                .padding(.vertical, extra / 8)
             Divider().overlay(ClashXMintPalette.border)
             mintDetail("出口 IP", symbol: "location", value: snapshot.home.egress.address ?? "—")
+                .padding(.vertical, extra / 8)
         }
     }
 
@@ -573,7 +576,8 @@ anchor = "    @GestureState private var mintSlide: CGFloat = 0"
 assert p.count(anchor) == 1
 p = p.replace(anchor, "    @Environment(\\.clashXNetworkType) private var mintNetworkType\n" + anchor)
 p = p.replace('mintDetail("网络地址", symbol: "wifi", value: snapshot.home.lanAddress ?? "—")',
-              'mintDetail("网络类型", symbol: "wifi", value: mintNetworkType)')
+              'mintDetail("网络类型", symbol: "wifi", value: mintNetworkType)
+                .padding(.vertical, extra / 8)')
 p += r'''
 
 private struct ClashXNetworkTypeKey: EnvironmentKey {
