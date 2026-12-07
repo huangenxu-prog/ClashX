@@ -41,11 +41,11 @@ edit(shell, "            openLogs: {", """            openConnections: {
                 navigate(to: .utilities(.connections))
             },
             openLogs: {""")
-edit(app / "AppArchitecture/AppNavigation.swift", "    case home\\n", "    case home\\n    case proxies\\n")
+edit(app / "AppArchitecture/AppNavigation.swift", "    case home\n", "    case home\n    case proxies\n")
 edit(app / "AppArchitecture/AppNavigation.swift", "case .proxies: .proxiesSheet", "case .proxies: nil")
-edit(shell, "case .home, .proxies, .rules, .profiles: .home", "case .home, .rules, .profiles: .home\\n        case .proxies: .proxies")
+edit(shell, "case .home, .proxies, .rules, .profiles: .home", "case .home, .rules, .profiles: .home\n        case .proxies: .proxies")
 edit(shell, "case .activity, .utilities: .utilities", "case .activity, .utilities: .more")
-edit(shell, "case .home: .home\\n", "case .home: .home\\n        case .proxies: .proxies\\n")
+edit(shell, "case .home: .home\n", "case .home: .home\n        case .proxies: .proxies\n")
 edit(shell, """        if destination == .proxies, shellLayout == .compactTabs {
             pendingSessionPage = .proxies
         }""", """        if destination == .proxies, shellLayout == .compactTabs {
