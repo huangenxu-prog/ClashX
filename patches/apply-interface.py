@@ -172,12 +172,7 @@ start = p.index('                Picker(\n                    "Accent Color"', p
 end = p.index('            } header: {\n                Text("Theme")', start)
 edit(appearance, p[start:end], "")
 edit(shell, ".tint(preferences.accent.color)", ".tint(Color(red: 0.62, green: 0.34, blue: 1))")
-# Preserve subscription background refresh, but do not launch app-level scheduled scripts.
-edit(shell, "                async let scripts: Void = ModuleAppScriptDriver.shared.runMissedInBackground()\n", "")
-edit(shell, "                await scripts\n", "")
-edit(shell, "        MainActor.assumeIsolated { ModuleAppScriptDriver.shared.start() }\n", "")
-edit(shell, "        ModuleAppScriptDriver.shared.tunnelStatusChanged(status)\n", "")
-
+# Keep the full module and JavaScript lifecycle, including scheduled scripts.
 
 # A native configuration sheet, independent of the upstream door/presenter
 # recovery machinery. Both compact entry points open the same live importer.
