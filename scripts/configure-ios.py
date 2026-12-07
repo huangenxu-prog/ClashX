@@ -1,4 +1,4 @@
-"""Generate only the device app, its dynamic core wrapper and its packet tunnel."""
+"""Build native upstream iOS app and all its extensions; change only packaging, signing compatibility and icon."""
 from pathlib import Path
 import hashlib
 import shutil
@@ -12,19 +12,17 @@ spec = root / "apple/ClashClient/project.yml"
 project = yaml.safe_load(spec.read_text())
 settings = project["settings"]["base"]
 old = settings["CLASH_BUNDLE_BASE"]
-settings.update(CLASH_BUNDLE_BASE=base, MARKETING_VERSION="1.0")
+settings.update(CLASH_BUNDLE_BASE=base)
 project["options"]["bundleIdPrefix"] = base
 for path in ("apple/ClashClient/Shared/ClashAppIdentifiers.swift",
              "apple/ClashClientKit/Sources/ClashClientKit/ClashClientKitIdentifiers.swift"):
     path = root / path
     assert old in path.read_text()
     path.write_text(path.read_text().replace(old, base))
-project["targets"] = {k: project["targets"][k] for k in ("ClashiOS", "Clash", "ClashiOSExtension")}
+project["targets"] = {k: project["targets"][k] for k in ("ClashiOS", "Clash", "ClashiOSExtension", "ClashControlsExtension", "ClashShareExtension")}
 project["schemes"] = {"ClashiOS": project["schemes"]["ClashiOS"]}
 project["packages"].pop("ClashMacClient")
 app = project["targets"]["ClashiOS"]
-app["dependencies"] = [d for d in app["dependencies"] if d.get("target") not in
-                       ("ClashControlsExtension", "ClashShareExtension")]
 info = app["info"]["properties"]
 info["CFBundleDisplayName"] = "ClashX"
 # The iOS sideload build does not request CloudKit / iCloud capabilities.
