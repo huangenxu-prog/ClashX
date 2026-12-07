@@ -82,8 +82,8 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
                                     activityLens = .logs
                                     navigate(to: .utilities(.activity))
                                 } label: { Label("日志", systemImage: "list.bullet.rectangle") }
-                                Button { navigate(to: .utilities(.root)) } label: {
-                                    Label("网络工具", systemImage: "terminal")
+                                Button { navigate(to: .utilities(.providers)) } label: {
+                                    Label("规则提供者", systemImage: "shippingbox")
                                 }
                             }
                             Section("设置") {
@@ -130,3 +130,32 @@ edit(groups, "    private func applyInitialDestination() {", """    private func
     }
 
     private func applyInitialDestination() {""")
+
+
+# Compact client: keep essential utilities only; retain underlying enums and
+# core integrations so existing deep links and profile semantics remain valid.
+features = root / "apple/ClashClientUI/Sources/ClashClientUI/Features"
+catalog = features / "Utilities/ClashUtilitiesCatalog.swift"
+edit(catalog, "destinations: [.networkQuality, .stun, .dnsQuery, .proxyShare]", "destinations: []")
+edit(catalog, "destinations: [.runtime, .providers, .diagnosticsInbox]", "destinations: [.providers]")
+# Remove the now-empty section rather than showing an empty tools heading.
+p = catalog.read_text()
+start = p.index("        ClashUtilitiesSectionDescriptor(\n            id: .networkTools,")
+end = p.index("        ClashUtilitiesSectionDescriptor(", start + 1)
+edit(catalog, p[start:end], "")
+
+# Only the existing local backup and restore controls remain reachable.
+backup_ui = app / "ConfigUI/BackupRestoreView.swift"
+p = backup_ui.read_text()
+start = p.index("            if dataScope == .ordinary {", p.index("private var operatingBody"))
+end = p.index("            Section {\n                Button {\n                    guard let workingDir, !exporting", start)
+edit(backup_ui, p[start:end], "")
+p = backup_ui.read_text()
+start = p.index('        .alert(\n            "Sync Profiles to Apple TV?"')
+end = p.index("        .fileExporter(", start)
+edit(backup_ui, p[start:end], "")
+edit(backup_ui, "        .task { resolveICloud() }\n", "")
+
+# Remove automatic iCloud startup/lifecycle hooks; local backup remains.
+edit(shell, "            ICloudAutoBackup.shared.start()\n", "")
+edit(shell, "            ICloudAutoBackup.shared.setForeground(phase == .active)\n", "")
