@@ -413,3 +413,117 @@ private func clashXSettingsRow(_ title: String, icon: String, color: Color) -> s
 }
 """
 shell.write_text(p)
+
+
+# Approved emerald mint presentation tokens. No changes to actions, stores,
+# models, configuration semantics, VPN extension, core or layout metrics.
+design = root / "apple/ClashClientUI/Sources/ClashClientUI/Design"
+accents = design / "ClashAccentRole.swift"
+p = accents.read_text()
+assert p.count("import SwiftUI\n") == 1
+p = p.replace("import SwiftUI\n", "import SwiftUI\n#if os(iOS)\nimport UIKit\n#endif\n")
+for role, token in {
+    "blue": "selectedInk", "cyan": "upload", "green": "success",
+    "indigo": "selectedInk", "orange": "start", "pink": "download",
+    "purple": "selectedInk", "teal": "start"
+}.items():
+    anchor = f"case .{role}: .{role}"
+    assert p.count(anchor) == 1
+    p = p.replace(anchor, f"case .{role}: ClashXMintPalette.{token}")
+p += """
+
+// Centralized exact sRGB color tokens from the approved design.
+public enum ClashXMintPalette {
+    public static func rgb(_ hex: UInt32) -> Color {
+        Color(.sRGB, red: Double((hex >> 16) & 255) / 255,
+              green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255, opacity: 1)
+    }
+
+    private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+#if os(iOS)
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 255) / 255,
+                           green: CGFloat((hex >> 8) & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+#else
+        rgb(light)
+#endif
+    }
+
+    public static var canvas: Color { adaptive(0xEEF3F2, 0x101917) }
+    public static var surface: Color { adaptive(0xFFFFFF, 0x192623) }
+    public static var start: Color { rgb(0x0F9D8A) }
+    public static var end: Color { rgb(0x65D6B5) }
+    public static var selectedFill: Color { adaptive(0xDDF3EC, 0x203D35) }
+    public static var selectedInk: Color { adaptive(0x0C7C6D, 0x65D6B5) }
+    public static var ink: Color { adaptive(0x162022, 0xE6F1ED) }
+    public static var secondary: Color { adaptive(0x6E7D80, 0xA5B7B3) }
+    public static var download: Color { rgb(0x12A38F) }
+    public static var upload: Color { rgb(0x38C6B2) }
+    public static var success: Color { rgb(0x16A34A) }
+    public static var border: Color { adaptive(0xE1E8E7, 0x2C403A) }
+    public static var shadow: Color { adaptive(0x627D79, 0x000000).opacity(0.12) }
+    public static var gradient: LinearGradient {
+        LinearGradient(colors: [start, end], startPoint: .leading, endPoint: .trailing)
+    }
+}
+"""
+accents.write_text(p)
+
+# Shared upstream app palette: applies to configuration, rules, proxies
+# and other native card-based surfaces without replacing their handlers.
+theme = app / "ClashTheme.swift"
+edit(theme, "private static let groupedCanvas = Color(uiColor: .systemGroupedBackground)",
+     "private static let groupedCanvas = ClashXMintPalette.canvas")
+edit(theme, "traits.userInterfaceStyle == .dark ? .black : .systemGroupedBackground",
+     "traits.userInterfaceStyle == .dark ? .black : UIColor(ClashXMintPalette.canvas)")
+edit(theme, "static let surface = Color(uiColor: .secondarySystemGroupedBackground)",
+     "static let surface = ClashXMintPalette.surface")
+edit(theme, "static let raisedFill = Color(uiColor: .tertiarySystemFill)",
+     "static let raisedFill = ClashXMintPalette.selectedFill")
+edit(theme, "static let separator = Color(uiColor: .separator)",
+     "static let separator = ClashXMintPalette.border")
+
+# The previous UI used purple twice: shell and compact tab host.
+p = shell.read_text()
+anchor = ".tint(Color(red: 0.62, green: 0.34, blue: 1))"
+assert p.count(anchor) == 2
+p = p.replace(anchor, ".tint(ClashXMintPalette.selectedInk)")
+p = p.replace("Color(uiColor: .secondarySystemGroupedBackground)", "ClashXMintPalette.surface")
+p = p.replace("Color(uiColor: .systemGroupedBackground)", "ClashXMintPalette.canvas")
+for before, after in [
+    ('color: .indigo)', 'color: ClashXMintPalette.selectedInk)'),
+    ('color: .blue)', 'color: ClashXMintPalette.start)'),
+    ('color: .orange)', 'color: ClashXMintPalette.start)'),
+    ('Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)',
+     'Text(title).font(.body.weight(.medium)).foregroundStyle(ClashXMintPalette.ink)'),
+]:
+    p = p.replace(before, after)
+# Native configuration form background; no content, action or control changes.
+anchor = '            .navigationTitle("导入配置")'
+assert p.count(anchor) == 1
+p = p.replace(anchor, '            .scrollContentBackground(.hidden)\n            .background(ClashXMintPalette.canvas)\n' + anchor)
+shell.write_text(p)
+
+# Preserve proxy card layout, actions and original latency values;
+# replace explicit blue selection styles in the upstream card renderer.
+p = groups.read_text()
+for before, after in [
+    ("tab == active ? Color.blue : Color.primary", "tab == active ? ClashXMintPalette.selectedInk : ClashXMintPalette.ink"),
+    ("Color.blue.opacity(0.12)", "ClashXMintPalette.selectedFill"),
+    ("Color.blue.opacity(0.45)", "ClashXMintPalette.start.opacity(0.45)"),
+]:
+    assert p.count(before) == 1, before
+    p = p.replace(before, after)
+groups.write_text(p)
+
+# Source-level checks only; actual iOS rendering is verified by CI.
+for token in ("EEF3F2", "FFFFFF", "0F9D8A", "65D6B5", "DDF3EC",
+              "0C7C6D", "162022", "6E7D80", "12A38F", "38C6B2", "16A34A", "E1E8E7"):
+    assert "0x" + token in accents.read_text()
+assert ".tint(Color(red: 0.62" not in shell.read_text()
+assert "Color.blue.opacity" not in groups.read_text()
+print("MINT_THEME_OK: approved color tokens and shared UI palette installed")
