@@ -153,20 +153,18 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
                                         clashXRow("分流规则", icon: "line.3.horizontal.decrease")
                                     }
                                     Divider().padding(.leading, 48)
-                                    Button { navigate(to: .utilities(.providers)) } label: {
+                                    NavigationLink { regularDestination(for: .utilities(.providers)) } label: {
                                         clashXRow("规则集 / 提供者", icon: "shippingbox")
                                     }
                                 }
                                 .background(ClashXMintPalette.surface, in: RoundedRectangle(cornerRadius: 18))
                                 VStack(spacing: 0) {
-                                    Button {
-                                        activityLens = .logs
-                                        navigate(to: .utilities(.activity))
+                                    NavigationLink {
+                                        regularDestination(for: .utilities(.logs))
                                     } label: { clashXRow("基础日志", icon: "list.bullet.rectangle") }
                                     Divider().padding(.leading, 48)
-                                    Button {
-                                        activityLens = .connections
-                                        navigate(to: .utilities(.connections))
+                                    NavigationLink {
+                                        regularDestination(for: .utilities(.requests))
                                     } label: { clashXRow("请求与连接", icon: "list.bullet") }
                                     Divider().padding(.leading, 48)
                                     NavigationLink {
