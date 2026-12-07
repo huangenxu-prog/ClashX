@@ -500,3 +500,91 @@ groups.write_text(p)
 assert "ClashClientUI.ClashHomeView(" in (app / "ConfigUI/GoldenFlowHomeView.swift").read_text()
 assert "importEditableYAML" not in (app / "ConfigUI/ProfileQuickAddCard.swift").read_text()
 print("NATIVE_HOME_OK: upstream action adapter, configuration workflow and traffic feed restored")
+
+
+# Remove the independently-audited client diagnostic features completely.
+# Keep core Go SDK APIs, the shared network path observer, node latency and
+# network policy unchanged: those also serve retained proxy functionality.
+utils = app / "ConfigUI/GoldenFlowUtilitiesView.swift"
+p = utils.read_text()
+for anchor, count in [
+    ("    @ObservedObject var networkQuality: NetworkQualityModel\n", 2),
+    ("    @ObservedObject var stun: STUNTestModel\n", 2),
+    ("                    networkQuality: networkQuality,\n", 1),
+    ("                    stun: stun,\n", 1),
+    ("                networkQualitySummary: networkQuality.summary,\n", 1),
+    ("                stunSummary: stun.summary,\n", 1),
+    ("        self.networkQuality = networkQuality\n", 1),
+    ("        self.stun = stun\n", 1),
+]:
+    assert p.count(anchor) == count, anchor
+    p = p.replace(anchor, "")
+anchor = "networkQuality: NetworkQualityModel, stun: STUNTestModel, proxyShare: ProxyShareModel,"
+assert p.count(anchor) == 1
+p = p.replace(anchor, "proxyShare: ProxyShareModel,")
+anchor = "&& lhs.networkQuality === rhs.networkQuality && lhs.stun === rhs.stun && lhs.proxyShare === rhs.proxyShare"
+assert p.count(anchor) == 1
+p = p.replace(anchor, "&& lhs.proxyShare === rhs.proxyShare")
+anchor = "            case .networkQuality:\n                NetworkQualityView(model: networkQuality)\n            case .stun:\n                STUNTestView(model: stun)"
+assert p.count(anchor) == 1
+# Compatibility-only enum values may exist in legacy persisted navigation
+# state. They no longer instantiate any diagnostic implementation.
+p = p.replace(anchor, "            case .networkQuality, .stun:\n                EmptyView()")
+utils.write_text(p)
+p = shell.read_text()
+for anchor in [
+    "    @StateObject private var networkQuality = NetworkQualityModel()\n",
+    "    @StateObject private var stun = STUNTestModel()\n",
+    "            stun.bind(command: command)\n",
+]:
+    assert p.count(anchor) == 1, anchor
+    p = p.replace(anchor, "")
+import re
+for label in ("networkQuality: networkQuality,", "stun: stun,"):
+    p, count = re.subn(r"(?m)^[ \t]+" + re.escape(label) + r"\n", "", p)
+    assert count == 2, label
+shell.write_text(p)
+catalog = root / "apple/ClashClientUI/Sources/ClashClientUI/Features/Utilities/ClashUtilitiesCatalog.swift"
+edit(catalog, "destinations: [.networkQuality, .stun, .dnsQuery, .proxyShare]",
+     "destinations: [.dnsQuery]")
+edit(catalog, "destinations: [.runtime, .providers, .diagnosticsInbox]",
+     "destinations: [.providers]")
+for name in ("NetworkQualityModel.swift", "NetworkQualityView.swift", "STUNTestModel.swift", "STUNTestView.swift"):
+    path = app / name
+    path.unlink()
+    print("REMOVED_CLIENT_FEATURE", path.relative_to(root))
+
+# Read the existing app-wide NetworkPathObserver for the dashboard. No new
+# polling, tunnel settings or service calls are introduced.
+adapter = app / "ConfigUI/GoldenFlowHomeView.swift"
+p = adapter.read_text()
+anchor = '    @ObservedObject var vpn: VPNController'
+# The pinned file may contain several helper views; insert into the adapter
+# declaration itself, rather than matching an unrelated helper.
+idx = p.index("struct GoldenFlowHomeAdapter:")
+pos = p.index("\n", idx) + 1
+p = p[:pos] + "    @ObservedObject private var mintNetworkPath = NetworkPathObserver.shared\n" + p[pos:]
+anchor = '        .environment(\\.clashTrafficFeed, trafficFeedOwner.feed)'
+assert p.count(anchor) == 1
+p = p.replace(anchor, anchor + "\n        .environment(\\.clashXNetworkType, mintNetworkPath.snapshot.interface.title)")
+adapter.write_text(p)
+p = home.read_text()
+anchor = "    @GestureState private var mintSlide: CGFloat = 0"
+assert p.count(anchor) == 1
+p = p.replace(anchor, "    @Environment(\\.clashXNetworkType) private var mintNetworkType\n" + anchor)
+p = p.replace('mintDetail("网络地址", symbol: "wifi", value: snapshot.home.lanAddress ?? "—")',
+              'mintDetail("网络类型", symbol: "wifi", value: mintNetworkType)')
+p += r'''
+
+private struct ClashXNetworkTypeKey: EnvironmentKey {
+    static let defaultValue = "—"
+}
+public extension EnvironmentValues {
+    var clashXNetworkType: String {
+        get { self[ClashXNetworkTypeKey.self] }
+        set { self[ClashXNetworkTypeKey.self] = newValue }
+    }
+}
+'''
+home.write_text(p)
+print("PRUNE_OK: standalone network quality and STUN client implementations removed")
