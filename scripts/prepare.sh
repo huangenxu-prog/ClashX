@@ -82,6 +82,68 @@ change(base / "Sources/ConfigStore/BackgroundRefresh.swift",
        "request.earliestBeginDate = date")
 print("PRUNE_OK: cloud implementations, language selector, widget/control refreshes and script scheduling")
 PY
+
+# Match the App Group used by the user's established sing-box #98 signing setup.
+# Keep the ClashX bundle identifier unchanged. Both targets receive the same
+# entitlement, and all ClashX files live below a dedicated subdirectory.
+python3 - "$dest" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+root = Path(sys.argv[1])
+base = root / "apple/ClashClient"
+group = "group.2V688SXB74.3oyGlI"
+spec = base / "project.yml"
+project = yaml.safe_load(spec.read_text())
+assert project["settings"]["base"]["CLASH_APP_GROUP"] == "group.$(CLASH_BUNDLE_BASE)"
+project["settings"]["base"]["CLASH_APP_GROUP"] = group
+for target in ("ClashiOS", "ClashiOSExtension"):
+    ent = project["targets"][target]["entitlements"]["properties"]
+    assert ent["com.apple.security.application-groups"] == ["$(CLASH_APP_GROUP)"]
+    assert ent["com.apple.developer.networking.networkextension"] == ["packet-tunnel-provider"]
+spec.write_text(yaml.safe_dump(project, sort_keys=False, allow_unicode=True))
+
+ids = base / "Shared/ClashAppIdentifiers.swift"
+source = ids.read_text()
+assert source.count('"group.com.huangenxu.clashx"') == 1
+ids.write_text(source.replace('"group.com.huangenxu.clashx"', f'"{group}"'))
+container = base / "Shared/ClashAppGroupContainer.swift"
+source = container.read_text()
+old = "#else\n        return root\n#endif"
+new = '''#elseif os(iOS)
+        // Use only a real, entitled App Group. Never impersonate shared
+        // storage with an app-private sandbox.
+        guard let root else { return nil }
+        let directory = root.appendingPathComponent("ClashX", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            // Verify actual write access, not merely a non-nil URL.
+            let probe = directory.appendingPathComponent(".probe-" + UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: probe) }
+            try Data([0]).write(to: probe, options: .atomic)
+            return directory
+        } catch {
+            NSLog("ClashX App Group write check failed: %@", error.localizedDescription)
+            return nil
+        }
+#else
+        return root
+#endif'''
+assert source.count(old) == 1
+container.write_text(source.replace(old, new))
+
+shell = base / "Sources/ClashClientApp.swift"
+source = shell.read_text()
+old = 'Text("App Group 不可用：当前签名未提供可访问的共享容器。VPN 扩展也需要该权限。")'
+assert source.count(old) == 1
+source = source.replace(old, r'Text("App Group 不可用：签名没有授予可写的共享容器。\n要求：\(ClashAppIdentifiers.appGroup)")')
+shell.write_text(source)
+assert group in ids.read_text()
+assert 'appendingPathComponent("ClashX", isDirectory: true)' in container.read_text()
+assert project["settings"]["base"]["CLASH_BUNDLE_BASE"] == "com.huangenxu.clashx"
+print("APP_GROUP_OK: matching entitlement for app and tunnel; ClashX isolated file directory")
+PY
 if [[ "${1:-}" == --source-only ]]; then exit 0; fi
 cd "$dest"
 python3 scripts/bootstrap.py
