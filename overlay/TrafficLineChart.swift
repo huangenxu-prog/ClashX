@@ -79,6 +79,10 @@ public struct TrafficLineChart: View {
             fillPath.addLine(to: points[0])
         }
 
-        context.fill(fillPath, with: .color(lineColor.opacity(0.1)))
+        context.fill(fillPath, with: .linearGradient(
+            Gradient(colors: [lineColor.opacity(0.28), lineColor.opacity(0.02)]),
+            startPoint: CGPoint(x: 0, y: 0),
+            endPoint: CGPoint(x: 0, y: height)
+        ))
     }
 }
