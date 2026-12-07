@@ -75,12 +75,7 @@ end = source.index("\n    }\n", start)
 source = source[:start] + source[end:]
 shell.write_text(source)
 
-# Remove script scheduling from the subscription timer without altering
-# subscription refresh itself. Keep the manually used runner for now.
-change(base / "Sources/ConfigStore/BackgroundRefresh.swift",
-       "request.earliestBeginDate = earliest(date, scriptsNextFire: ModuleAppScriptDriver.storedNextFire())",
-       "request.earliestBeginDate = date")
-print("PRUNE_OK: cloud implementations, language selector, widget/control refreshes and script scheduling")
+print("PRUNE_OK: cloud implementations, language selector, widget/control refreshes")
 PY
 
 # Match the App Group used by the user's established sing-box #98 signing setup.
