@@ -39,7 +39,9 @@ assert "NSUbiquitousContainers" not in app["info"]["properties"]
 assert "#if os(iOS)\n        return false" in (config / "ICloudAutoBackup.swift").read_text()
 shell = (base / "Sources/ClashClientApp.swift").read_text()
 assert "ICloudAutoBackup.shared.start()" not in shell
-assert "ModuleAppScriptDriver.shared.start()" not in shell
+assert "ModuleAppScriptDriver.shared.start()" in shell
+assert "ModuleAppScriptDriver.shared.runMissedInBackground()" in shell
+assert "ModuleAppScriptDriver.shared.tunnelStatusChanged(status)" in shell
 assert "backup.local.export" in (config / "BackupRestoreView.swift").read_text()
 assert "backup.local.import" in (config / "BackupRestoreView.swift").read_text()
 assert 'AppIcon' == app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"]
