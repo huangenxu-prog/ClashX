@@ -309,3 +309,88 @@ edit(shell, '                Section("本地配置") {', '''                Sect
 quick = app / "ConfigUI/ProfileQuickAddCard.swift"
 edit(quick, "                    classified?.localizedDescription ?? error.localizedDescription,",
      "                    (classified?.localizedDescription ?? error.localizedDescription) + \"\\n\" + error.localizedDescription,")
+
+
+# Editable built-in YAML: never embed user server credentials in source or IPA.
+# This route supplies bytes directly to the original profile creation pipeline,
+# bypassing the file picker and clipboard classification.
+edit(quick, "    func importFile(_ result: Result<[URL], Error>) {", '''    func importEditableYAML(_ text: String) {
+        guard !state.isBusy else { return }
+        let data = Data(text.utf8)
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            state.fail("配置内容不能为空")
+            return
+        }
+        guard data.count <= ProfileShareInbox.defaultMaximumBytes else {
+            state.fail("配置文件过大")
+            return
+        }
+        state.accept(.document(fileName: "ClashX.yaml", data: data))
+        runPending()
+    }
+
+    func importFile(_ result: Result<[URL], Error>) {''')
+edit(shell, "    @State private var imported = false", '''    @State private var imported = false
+    @State private var yamlDraft = Self.defaultYAML
+
+    private static let defaultYAML = """
+    mode: rule
+    log-level: error
+    ipv6: false
+    dns:
+      enable: true
+      ipv6: false
+      enhanced-mode: fake-ip
+      default-nameserver:
+        - 223.5.5.5
+      nameserver:
+        - https://dns.alidns.com/dns-query
+        - 1.1.1.1
+    proxies: []
+    proxy-groups:
+      - name: 手动选择
+        type: select
+        proxies:
+          - DIRECT
+    rules:
+      - MATCH,手动选择
+    """''')
+edit(shell, '                Section("本地配置") {', '''                Section("默认配置") {
+                    NavigationLink {
+                        Form {
+                            Section {
+                                TextEditor(text: $yamlDraft)
+                                    .font(.system(.body, design: .monospaced))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .frame(minHeight: 380)
+                                    .accessibilityIdentifier("clashx.default.yaml.editor")
+                            } footer: {
+                                Text("默认配置仅直连。请粘贴或编辑完整 Mihomo YAML，再保存。")
+                            }
+                            Section {
+                                Button("恢复默认模板") { yamlDraft = Self.defaultYAML }
+                                Button("保存并导入配置") {
+                                    imported = false
+                                    importer.importEditableYAML(yamlDraft)
+                                }
+                                .disabled(importer.state.isBusy)
+                                if importer.state.isBusy {
+                                    ProgressView("正在验证配置…")
+                                }
+                                if case .failed(let message) = importer.state.phase {
+                                    Text(message).foregroundStyle(.red)
+                                }
+                                if imported {
+                                    Label("配置已保存", systemImage: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                }
+                            }
+                        }
+                        .navigationTitle("编辑配置")
+                    } label: {
+                        Label("编辑默认配置 / 粘贴 YAML", systemImage: "square.and.pencil")
+                    }
+                    .accessibilityIdentifier("clashx.default.yaml")
+                }
+                Section("本地配置") {''')
