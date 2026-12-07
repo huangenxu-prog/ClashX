@@ -159,3 +159,21 @@ edit(backup_ui, "        .task { resolveICloud() }\n", "")
 # Remove automatic iCloud startup/lifecycle hooks; local backup remains.
 edit(shell, "            ICloudAutoBackup.shared.start()\n", "")
 edit(shell, "            ICloudAutoBackup.shared.setForeground(phase == .active)\n", "")
+
+
+# Fixed visual identity, with system/light/dark selection retained.
+appearance = app / "ConfigUI/AppSettingsViews.swift"
+p = appearance.read_text()
+start = p.index("            Section {", p.index("struct AppearanceSettingsView"))
+end = p.index('            Section {\n                Picker(\n                    "Theme Mode"', start)
+edit(appearance, p[start:end], "")
+p = appearance.read_text()
+start = p.index('                Picker(\n                    "Accent Color"', p.index("struct AppearanceSettingsView"))
+end = p.index('            } header: {\n                Text("Theme")', start)
+edit(appearance, p[start:end], "")
+edit(shell, ".tint(preferences.accent.color)", ".tint(Color(red: 0.62, green: 0.34, blue: 1))")
+# Preserve subscription background refresh, but do not launch app-level scheduled scripts.
+edit(shell, "                async let scripts: Void = ModuleAppScriptDriver.shared.runMissedInBackground()\n", "")
+edit(shell, "                await scripts\n", "")
+edit(shell, "        MainActor.assumeIsolated { ModuleAppScriptDriver.shared.start() }\n", "")
+edit(shell, "        ModuleAppScriptDriver.shared.tunnelStatusChanged(status)\n", "")
