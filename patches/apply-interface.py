@@ -127,7 +127,7 @@ edit(shell, p[start:end], """        TabView(selection: appTabSelection) {
                                         clashXRow("本地配置 / 在线订阅", icon: "doc.text")
                                     }
                                     Divider().padding(.leading, 48)
-                                    Button { navigate(to: .rules) } label: {
+                                    NavigationLink { regularRoot(for: .rules) } label: {
                                         clashXRow("分流规则", icon: "line.3.horizontal.decrease")
                                     }
                                     Divider().padding(.leading, 48)
@@ -250,6 +250,7 @@ p = p.replace(anchor, """    public var body: some View {
         }
     }
 
+    @ViewBuilder
     private var originalBody: some View {
         let _ = ClashPerf.count("home.body")""")
 i = p.index("    @ViewBuilder\n    private var rootCanvas: some View {")
