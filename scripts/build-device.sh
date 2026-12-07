@@ -17,3 +17,5 @@ for binary in "$app/Clash" "$app/Frameworks/Clash.framework/Clash"; do lipo -ver
 python3 "$root/scripts/verify-ipa.py" "$out/ClashX-1.0-unsigned.ipa"
 cp "$src/apple/ClashClient/ClashClient.entitlements" "$out/App.entitlements"
 cp "$src/apple/ClashClient/Extension/Extension.entitlements" "$out/Tunnel.entitlements"
+cp "$src/apple/ClashClient/ControlsExtension/ControlsExtension.entitlements" "$out/Controls.entitlements"
+cp "$src/apple/ClashClient/ShareExtension/ShareExtension.entitlements" "$out/Share.entitlements"
