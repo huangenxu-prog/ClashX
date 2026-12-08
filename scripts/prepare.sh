@@ -2,7 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$root/.build/Clash-Client"
-rev=e65b6f4d254133ca360520683771337505892ee8
+rev=e3e647283b1593a61dba622f13cd499deeda9b8b
 if [[ -e "$dest" ]]; then echo "Use a clean build directory: $dest" >&2; exit 1; fi
 mkdir -p "$dest"
 git -C "$dest" init -q
