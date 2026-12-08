@@ -6,8 +6,8 @@ import yaml
 
 root = Path(sys.argv[1])
 lock = json.loads((root / "Dependencies.lock.json").read_text())
-for key, rev in {"kernel": "c00c820731bd5b39a1db77e064e0398fd0ff15fe",
-                 "adapter": "9ba5c2724b68c753d57496c1036f4dfb1587e482"}.items():
+for key, rev in {"kernel": "4b7d5f53cff448f01cd5012b5e3f7eddc7d43e33",
+                 "adapter": "09fbc0d7ec3a563758384fddef9c7cce94822b21"}.items():
     assert lock[key]["revision"] == rev
 for tool in ("gomobile", "gobind"):
     assert lock[tool] == f"github.com/sagernet/gomobile/cmd/{tool}@v0.1.13"
